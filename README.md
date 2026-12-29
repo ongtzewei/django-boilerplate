@@ -16,10 +16,11 @@ The current URL configuration includes the Django admin at `/admin/`.
 
 ## Local Setup
 
-1. Copy environment variables:
+1. For a fresh checkout, create a local configuration with a unique signing key. Skip this step if you already have a configured `.env`.
 
 ```bash
-cp .env.sample .env
+sed '/^SECRET_KEY=/d' .env.sample > .env
+python3 -c "import secrets; print('SECRET_KEY=' + secrets.token_urlsafe(64))" >> .env
 ```
 
 2. Install dependencies:
@@ -46,10 +47,11 @@ uv run python manage.py runserver 0.0.0.0:8080
 
 ## Docker Setup
 
-1. Copy environment variables:
+1. For a fresh checkout, create a local configuration with a unique signing key. Skip this step if you already have a configured `.env`.
 
 ```bash
-cp .env.sample .env
+sed '/^SECRET_KEY=/d' .env.sample > .env
+python3 -c "import secrets; print('SECRET_KEY=' + secrets.token_urlsafe(64))" >> .env
 ```
 
 2. Build and run containers:

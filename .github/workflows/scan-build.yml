@@ -35,6 +35,11 @@ jobs:
       - name: Lint with Ruff
         run: uv run --locked --no-build ruff check --config pyproject.toml .
 
+      - name: Configure Django for tests
+        run: |
+          sed '/^SECRET_KEY=/d' .env.sample > .env
+          .venv/bin/python -c "import secrets; print('SECRET_KEY=' + secrets.token_urlsafe(64))" >> .env
+
       - name: Running unit-tests
         run: |
            uv run --locked --no-build coverage erase

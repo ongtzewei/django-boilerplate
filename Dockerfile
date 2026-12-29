@@ -2,7 +2,7 @@
 FROM python:3.13-slim AS builder
 
 # Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+RUN python -m pip install --no-cache-dir --only-binary=:all: uv==0.11.25
 
 WORKDIR /django/boilerplate-app
 
@@ -10,10 +10,10 @@ WORKDIR /django/boilerplate-app
 COPY pyproject.toml uv.lock ./
 
 # Install dependencies
-# --frozen: Sync with lockfile
+# --locked: Sync with lockfile
 # --no-dev: Exclude dev dependencies
 # --no-install-project: Install only dependencies, not the project itself yet
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --locked --no-build --no-dev --no-install-project
 
 # Stage 2: Final
 FROM python:3.13-slim
@@ -26,11 +26,18 @@ ENV PATH="/django/boilerplate-app/.venv/bin:$PATH"
 # Copy virtualenv from builder
 COPY --from=builder /django/boilerplate-app/.venv /django/boilerplate-app/.venv
 
-# Copy application code
-COPY . .
+# SQLite needs write access to the database directory.
+RUN useradd --system --create-home django && chown django:django /django/boilerplate-app
+
+COPY manage.py docker-entrypoint.sh ./
+COPY app/*.py ./app/
+COPY app/migrations/*.py ./app/migrations/
+COPY django_boilerplate/*.py ./django_boilerplate/
 
 # Ensure entrypoint is executable
 RUN chmod +x docker-entrypoint.sh
+
+USER django
 
 EXPOSE 8080
 
