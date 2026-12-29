@@ -22,6 +22,9 @@ line-length = 120
 [tool.ruff.format]
 quote-style = "single"
 
+[tool.ruff.lint]
+exclude = ["app/migrations/[0-9]*.py"]
+
 [tool.ruff.lint.per-file-ignores]
 # Allow unused imports in files
 "app/admin.py" = ["F401"]
