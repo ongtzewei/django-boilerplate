@@ -26,8 +26,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: Linting codebase
-        run: uv run ruff check .
+      - name: Lint with Ruff
+        run: uv run --frozen ruff check --config pyproject.toml .
 
       - name: Running unit-tests
         run: |
@@ -88,33 +88,38 @@ jobs:
           enable-cache: true
 
       - name: Generate requirements.txt
-        run: uv export --format requirements-txt --output-file requirements.txt
+        id: requirements
+        run: uv export --frozen --no-hashes --format requirements-txt --output-file requirements.txt
 
       - name: Auditing 3rd-party packages
         run: uvx pip-audit -r requirements.txt
 
       - name: OWASP Dependency Check
-        uses: dependency-check/Dependency-Check_Action@main
+        id: dependency-check
+        if: ${{ !cancelled() && steps.requirements.outcome == 'success' }}
+        uses: dependency-check/Dependency-Check_Action@1e54355a8b4c8abaa8cc7d0b70aa655a3bb15a6c
         with:
           project: 'django-boilerplate'
-          path: '.'
+          path: 'requirements.txt'
           format: 'HTML'
           out: 'reports'
           args: >
-            --scan ./requirements.txt
+            --enableExperimental
             --disableAssembly
             --disableYarnAudit
             --disablePnpmAudit
             --disableNodeAudit
 
       - name: Upload OWASP Dependency Check Report
+        if: ${{ !cancelled() && steps.dependency-check.outcome != 'skipped' }}
         uses: actions/upload-artifact@v4
         with:
           name: Dependency-Check-Report
+          if-no-files-found: error
           path: reports/dependency-check-report.html
 
       - name: Run Trivy filesystem vulnerability scanner in repo mode
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -122,7 +127,7 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL,HIGH
           hide-progress: false
-          security-checks: 'vuln,config,secret'
+          scanners: 'vuln,misconfig,secret'
           vuln-type: 'os,library'
           format: sarif
           output: 'trivy-fs-results.sarif'
@@ -170,13 +175,13 @@ jobs:
 
       - name: Run Trivy vulnerability scanner
         id: trivy-scan-container
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ github.repository }}:sha-${{ github.sha }}
           exit-code: 0
           ignore-unfixed: true
           vuln-type: 'os,library'
-          security-checks: 'vuln,config,secret'
+          scanners: 'vuln,misconfig,secret'
           severity: 'CRITICAL,HIGH'
           format: 'sarif'
           output: 'trivy-container-results.sarif'
